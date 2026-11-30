@@ -105,10 +105,16 @@ audio{width:100%;margin-top:12px}
       <label class="check"><input type="checkbox" id="consentOk"> This is my own voice, or the speaker has given me permission and will record the consent statement in their own voice.</label>
 
       <label>Step 1 — Voice sample (10 to 30 seconds of natural speech)</label>
+      <p class="hint">Record, or upload an audio file or a video (for example your own Instagram reel saved to your phone). Only the voice is used.</p>
       <div class="rec">
         <button class="btn ghost" data-rec="source">● Record</button>
-        <label class="btn ghost" style="margin:0">Upload file<input type="file" accept="audio/*" data-up="source" class="hide"></label>
+        <label class="btn ghost" style="margin:0">Upload audio / video<input type="file" accept="audio/*,video/*,.mp4,.mov,.m4a,.mp3,.wav" data-up="source" class="hide"></label>
       </div>
+      <div class="row">
+        <div><label for="trimStart">Start from (seconds)</label><input id="trimStart" type="number" min="0" step="1" value="0" inputmode="numeric"></div>
+        <div><label for="trimLen">Length to use (seconds)</label><input id="trimLen" type="number" min="10" max="30" step="1" value="25" inputmode="numeric"></div>
+      </div>
+      <p class="hint">Pick a part where only one person speaks clearly, with little music. Changing the numbers updates the sample; play it below to check.</p>
       <div class="pill" id="sourceInfo">No sample yet</div>
       <audio id="sourcePlay" controls class="hide"></audio>
 
@@ -358,29 +364,41 @@ $("go").onclick = async () => {
 const clips = { source: null, consent: null };
 $("consentLang").onchange = () => $("consentText").textContent = CONSENT[$("consentLang").value];
 $("consentLang").onchange();
-async function toWav24k(blob) {
+async function toWav24k(blob, start = 0, len = 0) {
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   const buf = await ctx.decodeAudioData(await blob.arrayBuffer()); ctx.close();
-  const off = new OfflineAudioContext(1, Math.ceil(buf.duration * 24000), 24000);
-  const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
+  start = Math.max(0, Math.min(start, Math.max(0, buf.duration - 1)));
+  const use = len > 0 ? Math.min(len, buf.duration - start) : buf.duration;
+  const off = new OfflineAudioContext(1, Math.ceil(use * 24000), 24000);
+  const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start(0, start, use);
   const ren = await off.startRendering(), f = ren.getChannelData(0);
   let peak = 0; for (const s of f) peak = Math.max(peak, Math.abs(s));
   const g = peak > 0 ? Math.min(0.9 / peak, 4) : 1, pcm = new Int16Array(f.length);
   for (let i = 0; i < f.length; i++) pcm[i] = Math.max(-32768, Math.min(32767, f[i] * g * 32767));
-  return { blob: wavBlob(pcm, 24000), secs: buf.duration };
+  return { blob: wavBlob(pcm, 24000), secs: use, total: buf.duration };
 }
-async function setClip(kind, blob) {
+async function setClip(kind, blob, fromFile) {
   try {
-    const { blob: wav, secs } = await toWav24k(blob);
+    $(kind + "Info").textContent = "Reading audio…";
+    const trim = kind === "source" && fromFile;
+    const { blob: wav, secs, total } = trim
+      ? await toWav24k(blob, +$("trimStart").value || 0, Math.min(30, Math.max(10, +$("trimLen").value || 25)))
+      : await toWav24k(blob);
     clips[kind] = wav;
     const info = $(kind + "Info"), pl = $(kind + "Play");
-    let note = `${secs.toFixed(1)} seconds ready`;
+    let note = `${secs.toFixed(1)} seconds ready` + (trim && total > secs + 0.5 ? ` (from a ${total.toFixed(0)}-second file)` : "");
     if (kind === "source" && secs < 10) note += " — too short, record at least 10 seconds";
     if (kind === "source" && secs > 30) note += " — longer than 30 seconds, please shorten";
     info.textContent = note; pl.src = URL.createObjectURL(wav); pl.classList.remove("hide");
-  } catch { $(kind + "Info").textContent = "This audio file could not be read. Try a WAV, MP3 or M4A file."; }
+  } catch { $(kind + "Info").textContent = "This file could not be read. Try an MP4, M4A, MP3 or WAV file."; }
 }
-document.querySelectorAll("[data-up]").forEach(inp => inp.onchange = () => inp.files[0] && setClip(inp.dataset.up, inp.files[0]));
+let lastSourceFile = null;
+document.querySelectorAll("[data-up]").forEach(inp => inp.onchange = () => {
+  const f = inp.files[0]; if (!f) return;
+  if (inp.dataset.up === "source") lastSourceFile = f;
+  setClip(inp.dataset.up, f, true); inp.value = "";
+});
+["trimStart", "trimLen"].forEach(id => $(id).onchange = () => lastSourceFile && setClip("source", lastSourceFile, true));
 let rec = null;
 document.querySelectorAll("[data-rec]").forEach(btn => btn.onclick = async () => {
   const kind = btn.dataset.rec;
