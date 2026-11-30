@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Voice Studio</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d2b4a">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Noto+Sans+Telugu:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -60,6 +65,7 @@ audio{width:100%;margin-top:12px}
 <body>
 <header>
   <h1><span class="wave" id="wave"><i></i><i></i><i></i><i></i><i></i></span>Voice Studio</h1>
+  <button id="installBtn" class="btn hide" style="float:right;min-height:40px;padding:8px 14px;font-size:14px;margin-left:10px">⬇ Install app</button>
   <p>Text to speech in Telugu, Hindi, English and 100+ languages — with voice design, cloning, conversations and background music.</p>
 </header>
 <main>
@@ -228,6 +234,11 @@ audio{width:100%;margin-top:12px}
       </select>
       <button class="btn wide" id="saveKey">Save settings</button>
       <div class="status" id="keyStatus"></div>
+    </div>
+    <div class="card">
+      <h2>Install as an app</h2>
+      <p class="hint" id="installHelp">On Android Chrome: menu (⋮) → Install app / Add to Home screen. On iPhone Safari: Share → Add to Home Screen. On a computer in Chrome or Edge: the install icon at the right end of the address bar.</p>
+      <button class="btn ghost wide" id="installBtn2">Install Voice Studio</button>
     </div>
   </section>
 </main>
@@ -626,6 +637,16 @@ $("addId").onclick = () => {
   $("pasteId").value = $("pasteName").value = "";
 };
 function alertMsg() { msg("cloneStatus", "A voice ID starts with voice_", "err"); }
+// ---------- install ----------
+let deferredPrompt = null;
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredPrompt = e; $("installBtn").classList.remove("hide"); });
+const doInstall = async () => {
+  if (!deferredPrompt) { $("installHelp").style.color = "var(--acc)"; document.querySelector('[data-tab="setup"]').click(); $("installHelp").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  deferredPrompt.prompt(); await deferredPrompt.userChoice.catch(() => {}); deferredPrompt = null; $("installBtn").classList.add("hide");
+};
+$("installBtn").onclick = doInstall; $("installBtn2").onclick = doInstall;
+window.addEventListener("appinstalled", () => { $("installBtn").classList.add("hide"); $("installBtn2").textContent = "Installed ✓"; });
 }
 </script>
 </body>
