@@ -148,7 +148,7 @@ audio{width:100%;margin-top:12px}
       <h2>Gemini API key</h2>
       <p class="hint">Create a free key at aistudio.google.com/apikey and paste it here. It is stored only in this browser on this device.</p>
       <label for="key">API key</label>
-      <input id="key" type="password" autocomplete="off" placeholder="AIza...">
+      <input id="key" type="text" name="gemini-key-field" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore placeholder="Paste key here (starts with AIza)" style="-webkit-text-security:disc">
       <label for="model">Model</label>
       <select id="model">
         <option value="gemini-3.8-flash-tts">Gemini 3.8 Flash TTS (best quality)</option>
@@ -213,8 +213,10 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
 $("key").value = store.get("key", "");
 $("model").value = store.get("model", "gemini-3.8-flash-tts");
 $("saveKey").onclick = () => {
-  store.set("key", $("key").value.trim()); store.set("model", $("model").value);
-  msg("keyStatus", "Settings saved.", "ok");
+  const k = $("key").value.replace(/\s/g, "");
+  if (!/^AIza[\w-]{30,}$/.test(k)) return msg("keyStatus", "This does not look like a Gemini API key. It starts with AIza and is about 39 characters long. Clear the box and paste the key again.", "err");
+  store.set("key", k); store.set("model", $("model").value);
+  msg("keyStatus", "Settings saved. Go to the Speak tab.", "ok");
 };
 if (!store.get("key", "")) { document.querySelector('[data-tab="setup"]').click(); msg("keyStatus", "Add your API key to start."); }
 const key = () => { const k = store.get("key", ""); if (!k) throw new Error("Add your Gemini API key in Settings first."); return k; };
