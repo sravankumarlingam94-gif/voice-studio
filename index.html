@@ -60,11 +60,12 @@ audio{width:100%;margin-top:12px}
 <body>
 <header>
   <h1><span class="wave" id="wave"><i></i><i></i><i></i><i></i><i></i></span>Voice Studio</h1>
-  <p>Text to speech in Telugu, Hindi, English and 100+ languages, with voice cloning.</p>
+  <p>Text to speech in Telugu, Hindi, English and 100+ languages — with voice design, cloning, conversations and background music.</p>
 </header>
 <main>
   <nav>
     <button data-tab="speak" class="on">Speak</button>
+    <button data-tab="design">Design Voice</button>
     <button data-tab="clone">Clone Voice</button>
     <button data-tab="setup">Settings</button>
   </nav>
@@ -84,8 +85,39 @@ audio{width:100%;margin-top:12px}
           <select id="style"></select>
         </div>
       </div>
-      <label for="styleCustom">Custom style (optional)</label>
-      <input id="styleCustom" placeholder="e.g. slow, emotional village storyteller">
+      <div class="row">
+        <div>
+          <label for="pace">Pace</label>
+          <select id="pace">
+            <option value="">Normal</option>
+            <option value="slow and unhurried">Slow</option>
+            <option value="slightly slow">Slightly slow</option>
+            <option value="slightly fast">Slightly fast</option>
+            <option value="fast and punchy">Fast</option>
+          </select>
+        </div>
+        <div>
+          <label for="styleCustom">Custom style (optional)</label>
+          <input id="styleCustom" placeholder="e.g. emotional village storyteller">
+        </div>
+      </div>
+      <label class="check" style="margin-top:14px"><input type="checkbox" id="convo"> Conversation mode — give each line its own voice</label>
+      <div id="convoHelp" class="hide">
+        <p class="hint">Start a line with a voice name in brackets. Lines without a name use the voice selected above. Available: <span id="voiceNames"></span></p>
+        <div class="quote">[Charon]: నమస్కారం, ఈ రోజు ఏం నేర్చుకుందాం?<br>[Sulafat]: ఈ రోజు మనం వాయిస్ క్లోనింగ్ గురించి తెలుసుకుందాం.</div>
+      </div>
+      <details style="margin-top:12px">
+        <summary style="cursor:pointer;font-weight:600;font-size:15px;min-height:32px">Background music (optional)</summary>
+        <div class="rec" style="margin-top:8px">
+          <label class="btn ghost" style="margin:0">Choose music file<input type="file" id="music" accept="audio/*,video/*" class="hide"></label>
+          <button class="btn ghost" id="musicClear" type="button">Remove</button>
+        </div>
+        <div class="pill" id="musicInfo">No music selected</div>
+        <div class="row">
+          <div><label for="musicVol">Music volume: <span id="musicVolTxt">15</span>%</label><input id="musicVol" type="range" min="0" max="60" value="15" style="padding:0"></div>
+          <div><label for="musicLead">Music intro before voice (seconds)</label><input id="musicLead" type="number" min="0" max="10" step="0.5" value="1.5"></div>
+        </div>
+      </details>
       <button class="btn wide" id="go">Generate voice</button>
       <div class="status" id="status"></div>
       <div id="result" class="hide">
@@ -95,6 +127,40 @@ audio{width:100%;margin-top:12px}
           <a class="btn ghost" id="dlWav" download="voice.wav">Download WAV</a>
         </div>
       </div>
+    </div>
+    <div class="card">
+      <h2>Recent audio</h2>
+      <p class="hint">Kept until you close this page. Download the ones you want to keep.</p>
+      <ul class="list" id="history"></ul>
+    </div>
+  </section>
+
+  <section id="design" class="hide">
+    <div class="card">
+      <h2>Design a new voice from a description</h2>
+      <p class="hint">Describe the voice you want in one or two sentences. A brand-new AI voice is created — it does not copy any real person.</p>
+      <label for="designPreset">Start from an idea</label>
+      <select id="designPreset"></select>
+      <label for="designText">Voice description</label>
+      <textarea id="designText" style="min-height:110px"></textarea>
+      <div class="row">
+        <div>
+          <label for="designGender">Gender</label>
+          <select id="designGender"><option value="male">Male</option><option value="female">Female</option></select>
+        </div>
+        <div>
+          <label for="designLang">Main language</label>
+          <select id="designLang">
+            <option value="te-IN">Telugu</option><option value="hi-IN">Hindi</option><option value="en-IN">English (India)</option>
+            <option value="ta-IN">Tamil</option><option value="kn-IN">Kannada</option><option value="ml-IN">Malayalam</option>
+          </select>
+        </div>
+      </div>
+      <label for="designName">Voice name</label>
+      <input id="designName" placeholder="e.g. Trailer King">
+      <button class="btn wide" id="makeDesign">Create voice</button>
+      <div class="status" id="designStatus"></div>
+      <audio id="designPlay" controls class="hide"></audio>
     </div>
   </section>
 
@@ -212,8 +278,23 @@ const CONSENT = {
 // ---------- tabs ----------
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
-  ["speak", "clone", "setup"].forEach(t => $(t).classList.toggle("hide", t !== b.dataset.tab));
+  ["speak", "design", "clone", "setup"].forEach(t => $(t).classList.toggle("hide", t !== b.dataset.tab));
 });
+const DESIGNS = {
+  "Movie trailer hero (male)": ["A deep, powerful Telugu male voice in his forties with a commanding, cinematic presence, perfect for dramatic movie trailers.", "male"],
+  "Friendly YouTuber (male)": ["A young, friendly Telugu male creator in his late twenties, energetic and relatable, speaking naturally like talking to a friend.", "male"],
+  "Warm narrator (female)": ["A warm, clear Telugu female narrator in her thirties with a calm, trustworthy and pleasant tone.", "female"],
+  "News anchor (female)": ["A confident Telugu female television news anchor, crisp, authoritative and fast-paced.", "female"],
+  "Village elder (male)": ["An elderly Telangana village man in his seventies with a slightly husky, gentle voice, telling stories with warmth and humour.", "male"],
+  "Grandmother storyteller (female)": ["A loving Telugu grandmother in her late sixties with a soft, slightly shaky, affectionate voice telling bedtime stories.", "female"],
+  "Devotional singer-speaker (male)": ["A calm, resonant Telugu male voice with a devotional, temple-priest quality, slow and reverent.", "male"],
+  "Kids cartoon (female)": ["A bright, playful and bubbly young female voice for Telugu children's cartoons, full of fun and expression.", "female"],
+  "Motivational coach (male)": ["A strong, inspiring Telugu male motivational speaker with rising energy and firm emphasis.", "male"],
+  "Teacher (female)": ["A patient, kind Telugu school teacher in her forties who explains slowly and clearly.", "female"]
+};
+Object.keys(DESIGNS).forEach(d => $("designPreset").append(new Option(d, d)));
+$("designPreset").onchange = () => { const [t, g] = DESIGNS[$("designPreset").value]; $("designText").value = t; $("designGender").value = g; };
+$("designPreset").onchange();
 
 // ---------- settings ----------
 $("key").value = store.get("key", "");
@@ -241,7 +322,8 @@ function fillVoices() {
   sel.value = cur || store.get("lastVoice", "Charon");
   if (!sel.value) sel.selectedIndex = 0;
   const ul = $("myVoices"); ul.innerHTML = "";
-  if (!mine.length) { const li = document.createElement("li"); li.textContent = "No cloned voices yet."; ul.append(li); }
+  if (!mine.length) { const li = document.createElement("li"); li.textContent = "No cloned or designed voices yet."; ul.append(li); }
+  $("voiceNames").textContent = [...mine.map(v => v.name), ...VOICES.map(v => v[0])].join(", ");
   mine.forEach((v, i) => {
     const li = document.createElement("li"), s = document.createElement("span"), b = document.createElement("button");
     s.textContent = v.name; b.textContent = "Remove";
@@ -255,6 +337,23 @@ fillVoices();
 $("text").value = store.get("draft", "");
 const updCount = () => { $("count").textContent = `${$("text").value.length} characters`; store.set("draft", $("text").value); };
 $("text").oninput = updCount; updCount();
+$("convo").checked = store.get("convo", false);
+$("pace").value = store.get("pace", "");
+const convoUI = () => { $("convoHelp").classList.toggle("hide", !$("convo").checked); store.set("convo", $("convo").checked); };
+$("convo").onchange = convoUI; convoUI();
+$("musicVol").oninput = () => $("musicVolTxt").textContent = $("musicVol").value;
+let musicBuf = null;
+$("music").onchange = async () => {
+  const f = $("music").files[0]; if (!f) return;
+  $("musicInfo").textContent = "Reading music…";
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    musicBuf = await ctx.decodeAudioData(await f.arrayBuffer()); ctx.close();
+    $("musicInfo").textContent = `${f.name} — ${musicBuf.duration.toFixed(0)} seconds (loops if shorter than the voice)`;
+  } catch { musicBuf = null; $("musicInfo").textContent = "This music file could not be read. Try an MP3 or M4A file."; }
+  $("music").value = "";
+};
+$("musicClear").onclick = () => { musicBuf = null; $("musicInfo").textContent = "No music selected"; };
 
 function msg(id, t, kind) { const e = $(id); e.textContent = t; e.className = "status" + (kind ? " " + kind : ""); }
 
@@ -325,39 +424,121 @@ function chunks(text, limit = 900) {
 }
 
 // ---------- generate ----------
-let urls = [];
+function resolveVoice(name) {
+  const n = name.trim().toLowerCase();
+  const mine = store.get("mine", []).find(v => v.name.toLowerCase() === n);
+  if (mine) return mine.id;
+  const st = VOICES.find(v => v[0].toLowerCase() === n);
+  if (st) return st[0];
+  throw new Error(`Unknown voice name "${name}". Use one of: ${$("voiceNames").textContent}`);
+}
+function buildJobs(text, baseVoice) {
+  if (!$("convo").checked) return chunks(text).map(t => ({ text: t, voice: baseVoice, gap: 0.3 }));
+  const jobs = [];
+  text.split(/\n+/).map(l => l.trim()).filter(Boolean).forEach(line => {
+    const m = line.match(/^\[([^\]]+)\]\s*:?\s*(.+)$/);
+    const voice = m ? resolveVoice(m[1]) : baseVoice, body = m ? m[2] : line;
+    chunks(body).forEach((t, i, arr) => jobs.push({ text: t, voice, gap: i === arr.length - 1 ? 0.55 : 0.25 }));
+  });
+  return jobs;
+}
+async function synth(text, voice, style) {
+  const j = await call("/interactions", {
+    model: store.get("model", "gemini-3.8-flash-tts"),
+    input: [{ type: "user_input", content: [{ type: "text", text, annotations: [{ type: "speech_metadata", style }] }] }],
+    response_format: { type: "audio" },
+    generation_config: { speech_config: [{ voice }] }
+  });
+  const a = findAudio(j); if (!a) throw new Error("No audio came back. Try again or choose another voice.");
+  return pcmFrom(b64ToBytes(a));
+}
+async function mixMusic(voice, rate) {
+  const lead = Math.max(0, +$("musicLead").value || 0), tail = 1.5, vol = (+$("musicVol").value || 0) / 100;
+  const len = voice.length + Math.round((lead + tail) * rate);
+  const off = new OfflineAudioContext(1, len, rate);
+  const vb = off.createBuffer(1, voice.length, rate), ch = vb.getChannelData(0);
+  for (let i = 0; i < voice.length; i++) ch[i] = voice[i] / 32768;
+  const vs = off.createBufferSource(); vs.buffer = vb; vs.connect(off.destination); vs.start(lead);
+  const ms = off.createBufferSource(); ms.buffer = musicBuf; ms.loop = true;
+  const g = off.createGain(), total = len / rate, voiceEnd = lead + voice.length / rate;
+  g.gain.setValueAtTime(0, 0);
+  g.gain.linearRampToValueAtTime(Math.min(1, vol * 2.2), Math.min(0.8, lead || 0.8));
+  if (lead > 0) g.gain.setValueAtTime(Math.min(1, vol * 2.2), Math.max(0.01, lead - 0.4));
+  g.gain.linearRampToValueAtTime(vol, lead + 0.1);
+  g.gain.setValueAtTime(vol, voiceEnd);
+  g.gain.linearRampToValueAtTime(0, total);
+  ms.connect(g); g.connect(off.destination); ms.start(0);
+  const out = (await off.startRendering()).getChannelData(0);
+  let peak = 0; for (const s of out) peak = Math.max(peak, Math.abs(s));
+  const k = peak > 0.98 ? 0.98 / peak : 1, pcm = new Int16Array(out.length);
+  for (let i = 0; i < out.length; i++) pcm[i] = Math.max(-32768, Math.min(32767, out[i] * k * 32767));
+  return pcm;
+}
+const history = [];
+function addHistory(label, pcm, rate) {
+  const wav = URL.createObjectURL(wavBlob(pcm, rate)), mb = mp3Blob(pcm, rate), mp3 = mb ? URL.createObjectURL(mb) : null;
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+  history.unshift({ label, wav, mp3, stamp, secs: pcm.length / rate });
+  if (history.length > 12) { const old = history.pop(); URL.revokeObjectURL(old.wav); old.mp3 && URL.revokeObjectURL(old.mp3); }
+  const ul = $("history"); ul.innerHTML = "";
+  history.forEach(h => {
+    const li = document.createElement("li"); li.style.flexWrap = "wrap";
+    const s = document.createElement("span"); s.textContent = `${h.label} · ${h.secs.toFixed(0)}s`;
+    const au = document.createElement("audio"); au.controls = true; au.src = h.wav; au.style.margin = "4px 0";
+    const a = document.createElement("a"); a.className = "btn ghost"; a.style.minHeight = "36px"; a.style.padding = "6px 12px";
+    a.textContent = "MP3"; a.href = h.mp3 || h.wav; a.download = `voice_${h.stamp}.${h.mp3 ? "mp3" : "wav"}`;
+    li.append(s, a, au); ul.append(li);
+  });
+}
 $("go").onclick = async () => {
   const text = $("text").value.trim();
   if (!text) return msg("status", "Type some text first.", "err");
   const btn = $("go"); btn.disabled = true; $("wave").classList.add("on"); $("result").classList.add("hide");
-  store.set("lastVoice", $("voice").value); store.set("lastStyle", $("style").value);
-  const style = $("styleCustom").value.trim() || STYLES[$("style").value];
+  store.set("lastVoice", $("voice").value); store.set("lastStyle", $("style").value); store.set("pace", $("pace").value);
+  const style = [$("styleCustom").value.trim() || STYLES[$("style").value], $("pace").value && `pace: ${$("pace").value}`].filter(Boolean).join(", ");
   try {
-    const parts = chunks(text), pieces = []; let rate = 24000;
-    for (let i = 0; i < parts.length; i++) {
-      msg("status", parts.length > 1 ? `Generating part ${i + 1} of ${parts.length}…` : "Generating…");
-      const j = await call("/interactions", {
-        model: store.get("model", "gemini-3.8-flash-tts"),
-        input: [{ type: "user_input", content: [{ type: "text", text: parts[i], annotations: [{ type: "speech_metadata", style }] }] }],
-        response_format: { type: "audio" },
-        generation_config: { speech_config: [{ voice: $("voice").value }] }
-      });
-      const a = findAudio(j); if (!a) throw new Error("No audio came back. Try again or choose another voice.");
-      const r = pcmFrom(b64ToBytes(a)); rate = r.rate; pieces.push(r.pcm);
-      if (i < parts.length - 1) pieces.push(new Int16Array(Math.round(rate * 0.3)));
+    const jobs = buildJobs(text, $("voice").value), pieces = []; let rate = 24000;
+    for (let i = 0; i < jobs.length; i++) {
+      msg("status", jobs.length > 1 ? `Generating part ${i + 1} of ${jobs.length}…` : "Generating…");
+      const r = await synth(jobs[i].text, jobs[i].voice, style); rate = r.rate; pieces.push(r.pcm);
+      if (i < jobs.length - 1) pieces.push(new Int16Array(Math.round(rate * jobs[i].gap)));
     }
-    const total = new Int16Array(pieces.reduce((n, p) => n + p.length, 0)); let o = 0;
+    let total = new Int16Array(pieces.reduce((n, p) => n + p.length, 0)); let o = 0;
     pieces.forEach(p => { total.set(p, o); o += p.length; });
-    urls.forEach(URL.revokeObjectURL);
-    const wav = URL.createObjectURL(wavBlob(total, rate)), mb = mp3Blob(total, rate), mp3 = mb ? URL.createObjectURL(mb) : null;
-    urls = [wav, mp3].filter(Boolean);
-    const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
-    $("player").src = wav; $("dlWav").href = wav; $("dlWav").download = `voice_${stamp}.wav`;
-    $("dlMp3").classList.toggle("hide", !mp3); if (mp3) { $("dlMp3").href = mp3; $("dlMp3").download = `voice_${stamp}.mp3`; }
+    if (musicBuf) { msg("status", "Adding background music…"); total = await mixMusic(total, rate); }
+    addHistory($("voice").selectedOptions[0]?.textContent.split(" (")[0] || "Voice", total, rate);
+    const h = history[0];
+    $("player").src = h.wav; $("dlWav").href = h.wav; $("dlWav").download = `voice_${h.stamp}.wav`;
+    $("dlMp3").classList.toggle("hide", !h.mp3); if (h.mp3) { $("dlMp3").href = h.mp3; $("dlMp3").download = `voice_${h.stamp}.mp3`; }
     $("result").classList.remove("hide");
-    msg("status", `Done — ${(total.length / rate).toFixed(1)} seconds of audio.`, "ok");
+    msg("status", `Done — ${h.secs.toFixed(1)} seconds of audio.`, "ok");
   } catch (e) { msg("status", e.message, "err"); }
   finally { btn.disabled = false; $("wave").classList.remove("on"); }
+};
+
+// ---------- design a voice ----------
+$("makeDesign").onclick = async () => {
+  const desc = $("designText").value.trim(), name = $("designName").value.trim() || $("designPreset").value;
+  if (desc.length < 15) return msg("designStatus", "Describe the voice in one or two sentences.", "err");
+  const btn = $("makeDesign"); btn.disabled = true; msg("designStatus", "Creating your voice… this can take up to a minute.");
+  try {
+    const j = await call("/voices", {
+      store: true,
+      voice: {
+        model: store.get("model", "gemini-3.8-flash-tts"), type: "prompted", display_name: name,
+        gender: $("designGender").value, language_code: $("designLang").value,
+        prompted: { input: desc }
+      }
+    });
+    const v = j.voice || j, id = v.id || (v.name || "").split("/").pop();
+    if (!id) throw new Error("The voice was created but no ID came back. Try again.");
+    const m = store.get("mine", []); m.unshift({ name, id }); store.set("mine", m); fillVoices();
+    $("voice").value = id;
+    const sample = v.sample_audio?.data || v.sampleAudio?.data;
+    if (sample) { const r = pcmFrom(b64ToBytes(sample)); $("designPlay").src = URL.createObjectURL(wavBlob(r.pcm, r.rate)); $("designPlay").classList.remove("hide"); }
+    msg("designStatus", `"${name}" is ready and selected on the Speak tab.${sample ? " Play the sample below." : ""}`, "ok");
+  } catch (e) { msg("designStatus", e.message, "err"); }
+  finally { btn.disabled = false; }
 };
 
 // ---------- clone: recording & upload ----------
