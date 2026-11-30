@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Noto+Sans+Telugu:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f2ee;--card:#fff;--ink:#14161a;--mute:#5d636c;--line:#e2ded6;--acc:#e8482c;--acc2:#1d2b4a;--ok:#1f7a4d}
+@media(prefers-color-scheme:dark){:root{--bg:#111318;--card:#1a1d24;--ink:#eef0f3;--mute:#9aa2ad;--line:#2b303a;--acc:#ff6a4d;--acc2:#c9d6f2;--ok:#5fd39a}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,"Noto Sans Telugu",system-ui,sans-serif}
+header{background:var(--acc2);color:#fff;padding:22px max(5vw,16px) 18px}
+@media(prefers-color-scheme:dark){header{background:#1d2b4a}}
+header h1{margin:0;font-size:clamp(26px,5vw,36px);line-height:1.05;font-weight:800;display:flex;align-items:center;gap:12px}
+header p{margin:6px 0 0;opacity:.8;font-size:15px}
+.wave{display:inline-flex;gap:3px;align-items:center;height:28px}
+.wave i{width:4px;background:var(--acc);border-radius:2px;height:40%}
+.wave.on i{animation:w .9s ease-in-out infinite}
+.wave i:nth-child(2){height:80%;animation-delay:.1s}.wave i:nth-child(3){height:55%;animation-delay:.2s}.wave i:nth-child(4){height:100%;animation-delay:.3s}.wave i:nth-child(5){height:45%;animation-delay:.4s}
+@keyframes w{50%{transform:scaleY(.35)}}
+@media(prefers-reduced-motion:reduce){.wave.on i{animation:none}}
+main{max-width:860px;margin:0 auto;padding:18px max(4vw,14px) 60px}
+nav{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:5px;margin-bottom:16px}
+nav button{flex:1;border:0;background:none;color:var(--mute);font:600 15px Manrope,sans-serif;padding:11px 6px;border-radius:10px;min-height:44px;cursor:pointer}
+nav button.on{background:var(--acc);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+.card h2{margin:0 0 12px;font-size:18px}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 6px}
+input,select,textarea{width:100%;font:16px Manrope,"Noto Sans Telugu",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:44px}
+textarea{min-height:180px;resize:vertical;line-height:1.6}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:12px 18px;min-height:48px;font:700 16px Manrope,sans-serif;cursor:pointer;background:var(--acc);color:#fff}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.wide{width:100%;margin-top:14px}
+.btn:disabled{opacity:.55;cursor:wait}
+.hint{color:var(--mute);font-size:14px;margin:6px 0 0}
+.count{text-align:right;color:var(--mute);font-size:13px;margin-top:4px}
+.status{margin-top:12px;font-size:15px;min-height:22px}
+.status.err{color:var(--acc)}.status.ok{color:var(--ok)}
+audio{width:100%;margin-top:12px}
+.dl{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.dl a{flex:1;text-align:center;text-decoration:none}
+.quote{background:var(--bg);border-left:4px solid var(--acc);padding:10px 12px;border-radius:8px;font-size:15px;margin:8px 0}
+.rec{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.rec .btn{flex:1}
+.pill{font-size:13px;color:var(--mute)}
+.list{list-style:none;padding:0;margin:8px 0 0}
+.list li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.list li span{overflow-wrap:anywhere}
+.list button{border:1px solid var(--line);background:none;color:var(--mute);border-radius:8px;padding:6px 10px;min-height:36px;cursor:pointer}
+.hide{display:none}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:15px}
+.check input{width:22px;min-height:22px;margin-top:2px}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="wave" id="wave"><i></i><i></i><i></i><i></i><i></i></span>Voice Studio</h1>
+  <p>Text to speech in Telugu, Hindi, English and 100+ languages, with voice cloning.</p>
+</header>
+<main>
+  <nav>
+    <button data-tab="speak" class="on">Speak</button>
+    <button data-tab="clone">Clone Voice</button>
+    <button data-tab="setup">Settings</button>
+  </nav>
+
+  <section id="speak">
+    <div class="card">
+      <label for="text">Text</label>
+      <textarea id="text" placeholder="నమస్కారం! ఈ రోజు మనం ఒక కొత్త విషయం నేర్చుకుందాం."></textarea>
+      <div class="count" id="count">0 characters</div>
+      <div class="row">
+        <div>
+          <label for="voice">Voice</label>
+          <select id="voice"></select>
+        </div>
+        <div>
+          <label for="style">Style</label>
+          <select id="style"></select>
+        </div>
+      </div>
+      <label for="styleCustom">Custom style (optional)</label>
+      <input id="styleCustom" placeholder="e.g. slow, emotional village storyteller">
+      <button class="btn wide" id="go">Generate voice</button>
+      <div class="status" id="status"></div>
+      <div id="result" class="hide">
+        <audio id="player" controls></audio>
+        <div class="dl">
+          <a class="btn" id="dlMp3" download="voice.mp3">Download MP3</a>
+          <a class="btn ghost" id="dlWav" download="voice.wav">Download WAV</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="clone" class="hide">
+    <div class="card">
+      <h2>Create a voice from your own recording</h2>
+      <p class="hint">Use one adult speaker, a quiet room and the same phone for both recordings.</p>
+      <label class="check"><input type="checkbox" id="consentOk"> This is my own voice, or the speaker has given me permission and will record the consent statement in their own voice.</label>
+
+      <label>Step 1 — Voice sample (10 to 30 seconds of natural speech)</label>
+      <div class="rec">
+        <button class="btn ghost" data-rec="source">● Record</button>
+        <label class="btn ghost" style="margin:0">Upload file<input type="file" accept="audio/*" data-up="source" class="hide"></label>
+      </div>
+      <div class="pill" id="sourceInfo">No sample yet</div>
+      <audio id="sourcePlay" controls class="hide"></audio>
+
+      <label>Step 2 — Consent recording (read this aloud in the same voice)</label>
+      <select id="consentLang">
+        <option value="en">English</option>
+        <option value="hi">Hindi</option>
+      </select>
+      <div class="quote" id="consentText"></div>
+      <div class="rec">
+        <button class="btn ghost" data-rec="consent">● Record</button>
+        <label class="btn ghost" style="margin:0">Upload file<input type="file" accept="audio/*" data-up="consent" class="hide"></label>
+      </div>
+      <div class="pill" id="consentInfo">No consent recording yet</div>
+      <audio id="consentPlay" controls class="hide"></audio>
+
+      <label for="cloneName">Voice name</label>
+      <input id="cloneName" placeholder="e.g. My Telugu voice">
+      <button class="btn wide" id="makeClone">Create cloned voice</button>
+      <div class="status" id="cloneStatus"></div>
+    </div>
+    <div class="card">
+      <h2>Add a voice ID</h2>
+      <p class="hint">If you created a voice in Google AI Studio, paste its ID (starts with voice_) here.</p>
+      <div class="row">
+        <input id="pasteName" placeholder="Voice name">
+        <input id="pasteId" placeholder="voice_...">
+      </div>
+      <button class="btn ghost wide" id="addId">Add to My Voices</button>
+      <h2 style="margin-top:18px">My Voices</h2>
+      <ul class="list" id="myVoices"></ul>
+    </div>
+  </section>
+
+  <section id="setup" class="hide">
+    <div class="card">
+      <h2>Gemini API key</h2>
+      <p class="hint">Create a free key at aistudio.google.com/apikey and paste it here. It is stored only in this browser on this device.</p>
+      <label for="key">API key</label>
+      <input id="key" type="password" autocomplete="off" placeholder="AIza...">
+      <label for="model">Model</label>
+      <select id="model">
+        <option value="gemini-3.8-flash-tts">Gemini 3.8 Flash TTS (best quality)</option>
+        <option value="gemini-3.8-flash-lite-tts">Gemini 3.8 Flash-Lite TTS (faster)</option>
+      </select>
+      <button class="btn wide" id="saveKey">Save settings</button>
+      <div class="status" id="keyStatus"></div>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js"></script>
+<script>
+{
+const API = "https://generativelanguage.googleapis.com/v1beta";
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("vs_" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("vs_" + k, JSON.stringify(v)); } catch {} }
+};
+const VOICES = [
+  ["Charon", "Male – informative, narrator"], ["Orus", "Male – firm"], ["Iapetus", "Male – clear"],
+  ["Algenib", "Male – deep, gravelly"], ["Sadaltager", "Male – knowledgeable"], ["Achird", "Male – friendly"],
+  ["Puck", "Male – upbeat"], ["Fenrir", "Male – energetic"], ["Gacrux", "Mature voice"],
+  ["Kore", "Female – firm"], ["Sulafat", "Female – warm"], ["Achernar", "Female – soft"],
+  ["Vindemiatrix", "Female – gentle"], ["Aoede", "Female – breezy"], ["Leda", "Female – youthful"],
+  ["Zephyr", "Female – bright"], ["Despina", "Female – smooth"], ["Laomedeia", "Female – upbeat"]
+];
+const STYLES = {
+  "Natural narration": "clear, natural narration with a native accent",
+  "YouTube explainer": "engaging YouTube explainer, confident and friendly",
+  "News reading": "professional news anchor, crisp and well paced",
+  "Storytelling": "warm, expressive storyteller",
+  "Calm and soft": "calm, soft and soothing",
+  "Energetic": "energetic, excited and lively",
+  "Serious and emotional": "serious, emotional and heartfelt",
+  "Telugu movie trailer": "deep, powerful Telugu movie trailer voice-over with dramatic pauses and a heroic build-up",
+  "Telugu TV news anchor": "fast, authoritative Telugu television news anchor with crisp pronunciation",
+  "Telugu village storyteller": "rustic Telangana village elder telling a folk story, warm, slow and full of feeling",
+  "Telugu devotional": "calm, devotional Telugu temple narration, reverent and melodious",
+  "Telugu radio jockey": "bubbly, playful Telugu FM radio jockey mixing Telugu and English naturally",
+  "Telugu teacher": "patient Telugu school teacher explaining clearly and slowly to students",
+  "Telugu motivational": "inspiring Telugu motivational speaker, rising energy, strong emphasis on key words",
+  "Telugu comedy": "light-hearted Telugu comedy narration with playful timing and expressive reactions",
+  "Telugu documentary": "rich, measured Telugu documentary narrator, cinematic and calm",
+  "Rayalaseema accent": "strong, bold Rayalaseema Telugu accent and rhythm",
+  "Telangana accent": "natural Telangana Telugu accent and everyday rhythm",
+  "Godavari accent": "soft, sweet Godavari (coastal Andhra) Telugu accent"
+};
+const CONSENT = {
+  en: "I am the owner of this voice and I consent to Google using this voice to create a synthetic voice model.",
+  hi: "मैं इस आवाज का मालिक हूं और मैं सिंथेटिक आवाज मॉडल बनाने के लिए Google को इस आवाज का उपयोग करने की सहमति देता हूं"
+};
+
+// ---------- tabs ----------
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  ["speak", "clone", "setup"].forEach(t => $(t).classList.toggle("hide", t !== b.dataset.tab));
+});
+
+// ---------- settings ----------
+$("key").value = store.get("key", "");
+$("model").value = store.get("model", "gemini-3.8-flash-tts");
+$("saveKey").onclick = () => {
+  store.set("key", $("key").value.trim()); store.set("model", $("model").value);
+  msg("keyStatus", "Settings saved.", "ok");
+};
+if (!store.get("key", "")) { document.querySelector('[data-tab="setup"]').click(); msg("keyStatus", "Add your API key to start."); }
+const key = () => { const k = store.get("key", ""); if (!k) throw new Error("Add your Gemini API key in Settings first."); return k; };
+
+// ---------- voices & styles ----------
+function fillVoices() {
+  const mine = store.get("mine", []);
+  const sel = $("voice"), cur = sel.value;
+  sel.innerHTML = "";
+  if (mine.length) {
+    const g = document.createElement("optgroup"); g.label = "My Voices";
+    mine.forEach(v => g.append(new Option(v.name, v.id))); sel.append(g);
+  }
+  const g2 = document.createElement("optgroup"); g2.label = "Studio voices";
+  VOICES.forEach(([n, d]) => g2.append(new Option(`${n} (${d})`, n))); sel.append(g2);
+  sel.value = cur || store.get("lastVoice", "Charon");
+  if (!sel.value) sel.selectedIndex = 0;
+  const ul = $("myVoices"); ul.innerHTML = "";
+  if (!mine.length) { const li = document.createElement("li"); li.textContent = "No cloned voices yet."; ul.append(li); }
+  mine.forEach((v, i) => {
+    const li = document.createElement("li"), s = document.createElement("span"), b = document.createElement("button");
+    s.textContent = v.name; b.textContent = "Remove";
+    b.onclick = () => { const m = store.get("mine", []); m.splice(i, 1); store.set("mine", m); fillVoices(); };
+    li.append(s, b); ul.append(li);
+  });
+}
+Object.keys(STYLES).forEach(s => $("style").append(new Option(s, s)));
+$("style").value = store.get("lastStyle", "Natural narration");
+fillVoices();
+$("text").value = store.get("draft", "");
+const updCount = () => { $("count").textContent = `${$("text").value.length} characters`; store.set("draft", $("text").value); };
+$("text").oninput = updCount; updCount();
+
+function msg(id, t, kind) { const e = $(id); e.textContent = t; e.className = "status" + (kind ? " " + kind : ""); }
+
+// ---------- API helpers ----------
+async function call(path, body, method = "POST") {
+  const r = await fetch(API + path, {
+    method, headers: { "x-goog-api-key": key(), "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const txt = await r.text(); let j = {};
+  try { j = txt ? JSON.parse(txt) : {}; } catch {}
+  if (!r.ok) {
+    const m = j.error?.message || txt.slice(0, 300) || r.statusText;
+    if (r.status === 429) throw new Error("Free limit reached for now. Wait a little and try again. (" + m + ")");
+    if (r.status === 400 && /api key/i.test(m)) throw new Error("The API key is not valid. Check it in Settings.");
+    throw new Error(m);
+  }
+  return j;
+}
+function findAudio(o) {
+  let found = null;
+  (function walk(x) {
+    if (!x || typeof x !== "object") return;
+    if (Array.isArray(x)) return x.forEach(walk);
+    if (typeof x.data === "string" && x.data.length > 100 && (x.type === "audio" || /audio/.test(x.mime_type || x.mimeType || ""))) found = x.data;
+    Object.values(x).forEach(walk);
+  })(o);
+  return found;
+}
+const b64ToBytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+function pcmFrom(bytes) {
+  // WAV with RIFF header -> extract data chunk; otherwise treat as raw 16-bit PCM
+  const dv = new DataView(bytes.buffer);
+  if (bytes.length > 44 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF") {
+    let p = 12, rate = 24000;
+    while (p + 8 <= bytes.length) {
+      const id = String.fromCharCode(...bytes.slice(p, p + 4)), size = dv.getUint32(p + 4, true);
+      if (id === "fmt ") rate = dv.getUint32(p + 12, true);
+      if (id === "data") return { pcm: new Int16Array(bytes.buffer.slice(p + 8, p + 8 + Math.min(size, bytes.length - p - 8))), rate };
+      p += 8 + size + (size % 2);
+    }
+  }
+  return { pcm: new Int16Array(bytes.buffer.slice(0, bytes.length - (bytes.length % 2))), rate: 24000 };
+}
+function wavBlob(pcm, rate) {
+  const b = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(b), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); v.setUint32(4, 36 + pcm.length * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, pcm.length * 2, true);
+  new Int16Array(b, 44).set(pcm); return new Blob([b], { type: "audio/wav" });
+}
+function mp3Blob(pcm, rate) {
+  if (!window.lamejs) return null;
+  const enc = new lamejs.Mp3Encoder(1, rate, 160), out = [];
+  for (let i = 0; i < pcm.length; i += 1152) { const c = enc.encodeBuffer(pcm.subarray(i, i + 1152)); if (c.length) out.push(c); }
+  const e = enc.flush(); if (e.length) out.push(e);
+  return new Blob(out, { type: "audio/mpeg" });
+}
+function chunks(text, limit = 900) {
+  const parts = text.replace(/\r/g, "").split(/(?<=[.!?।|])\s+|\n+/).map(s => s.trim()).filter(Boolean);
+  const out = []; let cur = "";
+  for (let p of parts) {
+    while (p.length > limit) { const cut = Math.max(p.lastIndexOf(",", limit), p.lastIndexOf(" ", limit), 200); out.push(p.slice(0, cut)); p = p.slice(cut).trim(); }
+    if ((cur + " " + p).length > limit && cur) { out.push(cur); cur = p; } else cur = (cur + " " + p).trim();
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+// ---------- generate ----------
+let urls = [];
+$("go").onclick = async () => {
+  const text = $("text").value.trim();
+  if (!text) return msg("status", "Type some text first.", "err");
+  const btn = $("go"); btn.disabled = true; $("wave").classList.add("on"); $("result").classList.add("hide");
+  store.set("lastVoice", $("voice").value); store.set("lastStyle", $("style").value);
+  const style = $("styleCustom").value.trim() || STYLES[$("style").value];
+  try {
+    const parts = chunks(text), pieces = []; let rate = 24000;
+    for (let i = 0; i < parts.length; i++) {
+      msg("status", parts.length > 1 ? `Generating part ${i + 1} of ${parts.length}…` : "Generating…");
+      const j = await call("/interactions", {
+        model: store.get("model", "gemini-3.8-flash-tts"),
+        input: [{ type: "user_input", content: [{ type: "text", text: parts[i], annotations: [{ type: "speech_metadata", style }] }] }],
+        response_format: { type: "audio" },
+        generation_config: { speech_config: [{ voice: $("voice").value }] }
+      });
+      const a = findAudio(j); if (!a) throw new Error("No audio came back. Try again or choose another voice.");
+      const r = pcmFrom(b64ToBytes(a)); rate = r.rate; pieces.push(r.pcm);
+      if (i < parts.length - 1) pieces.push(new Int16Array(Math.round(rate * 0.3)));
+    }
+    const total = new Int16Array(pieces.reduce((n, p) => n + p.length, 0)); let o = 0;
+    pieces.forEach(p => { total.set(p, o); o += p.length; });
+    urls.forEach(URL.revokeObjectURL);
+    const wav = URL.createObjectURL(wavBlob(total, rate)), mb = mp3Blob(total, rate), mp3 = mb ? URL.createObjectURL(mb) : null;
+    urls = [wav, mp3].filter(Boolean);
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+    $("player").src = wav; $("dlWav").href = wav; $("dlWav").download = `voice_${stamp}.wav`;
+    $("dlMp3").classList.toggle("hide", !mp3); if (mp3) { $("dlMp3").href = mp3; $("dlMp3").download = `voice_${stamp}.mp3`; }
+    $("result").classList.remove("hide");
+    msg("status", `Done — ${(total.length / rate).toFixed(1)} seconds of audio.`, "ok");
+  } catch (e) { msg("status", e.message, "err"); }
+  finally { btn.disabled = false; $("wave").classList.remove("on"); }
+};
+
+// ---------- clone: recording & upload ----------
+const clips = { source: null, consent: null };
+$("consentLang").onchange = () => $("consentText").textContent = CONSENT[$("consentLang").value];
+$("consentLang").onchange();
+async function toWav24k(blob) {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const buf = await ctx.decodeAudioData(await blob.arrayBuffer()); ctx.close();
+  const off = new OfflineAudioContext(1, Math.ceil(buf.duration * 24000), 24000);
+  const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
+  const ren = await off.startRendering(), f = ren.getChannelData(0);
+  let peak = 0; for (const s of f) peak = Math.max(peak, Math.abs(s));
+  const g = peak > 0 ? Math.min(0.9 / peak, 4) : 1, pcm = new Int16Array(f.length);
+  for (let i = 0; i < f.length; i++) pcm[i] = Math.max(-32768, Math.min(32767, f[i] * g * 32767));
+  return { blob: wavBlob(pcm, 24000), secs: buf.duration };
+}
+async function setClip(kind, blob) {
+  try {
+    const { blob: wav, secs } = await toWav24k(blob);
+    clips[kind] = wav;
+    const info = $(kind + "Info"), pl = $(kind + "Play");
+    let note = `${secs.toFixed(1)} seconds ready`;
+    if (kind === "source" && secs < 10) note += " — too short, record at least 10 seconds";
+    if (kind === "source" && secs > 30) note += " — longer than 30 seconds, please shorten";
+    info.textContent = note; pl.src = URL.createObjectURL(wav); pl.classList.remove("hide");
+  } catch { $(kind + "Info").textContent = "This audio file could not be read. Try a WAV, MP3 or M4A file."; }
+}
+document.querySelectorAll("[data-up]").forEach(inp => inp.onchange = () => inp.files[0] && setClip(inp.dataset.up, inp.files[0]));
+let rec = null;
+document.querySelectorAll("[data-rec]").forEach(btn => btn.onclick = async () => {
+  const kind = btn.dataset.rec;
+  if (rec && rec.state === "recording") { rec.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true } });
+    const parts = []; rec = new MediaRecorder(stream);
+    rec.ondataavailable = e => parts.push(e.data);
+    rec.onstop = () => { stream.getTracks().forEach(t => t.stop()); btn.textContent = "● Record again"; setClip(kind, new Blob(parts)); };
+    rec.start(); btn.textContent = "■ Stop recording";
+    $(kind + "Info").textContent = "Recording… tap Stop when finished.";
+  } catch { $(kind + "Info").textContent = "Microphone is not available here. Use Upload file instead."; }
+});
+const toB64 = blob => new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.readAsDataURL(blob); });
+
+$("makeClone").onclick = async () => {
+  if (!$("consentOk").checked) return msg("cloneStatus", "Please confirm voice-owner permission first.", "err");
+  if (!clips.source || !clips.consent) return msg("cloneStatus", "Add both the voice sample and the consent recording.", "err");
+  const name = $("cloneName").value.trim() || "My voice";
+  const btn = $("makeClone"); btn.disabled = true; msg("cloneStatus", "Creating your voice… this can take a minute.");
+  try {
+    const j = await call("/voices", {
+      store: true,
+      voice: {
+        model: store.get("model", "gemini-3.8-flash-tts"), type: "replicated", display_name: name,
+        replicated: {
+          source_audio: { mime_type: "audio/wav", data: await toB64(clips.source) },
+          consent_audio: { mime_type: "audio/wav", data: await toB64(clips.consent) }
+        }
+      }
+    });
+    const id = j.id || j.voice?.id || j.key || (j.name || "").split("/").pop();
+    if (!id) throw new Error("The voice was created but no ID came back. Check Google AI Studio and paste the ID below.");
+    const m = store.get("mine", []); m.unshift({ name, id }); store.set("mine", m); fillVoices();
+    $("voice").value = id;
+    msg("cloneStatus", `"${name}" is ready. It is selected on the Speak tab.`, "ok");
+  } catch (e) { msg("cloneStatus", e.message, "err"); }
+  finally { btn.disabled = false; }
+};
+$("addId").onclick = () => {
+  const id = $("pasteId").value.trim(), name = $("pasteName").value.trim() || id;
+  if (!/^voice(key)?_/.test(id)) return alertMsg();
+  const m = store.get("mine", []); m.unshift({ name, id }); store.set("mine", m); fillVoices();
+  $("pasteId").value = $("pasteName").value = "";
+};
+function alertMsg() { msg("cloneStatus", "A voice ID starts with voice_", "err"); }
+}
+</script>
+</body>
+</html>
