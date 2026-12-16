@@ -58,6 +58,9 @@ audio{width:100%;margin-top:12px}
 .list li span{overflow-wrap:anywhere}
 .list button{border:1px solid var(--line);background:none;color:var(--mute);border-radius:8px;padding:6px 10px;min-height:36px;cursor:pointer}
 .hide{display:none}
+.presets{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.presets .btn{min-height:44px;padding:8px 14px;font-size:15px}
+.presets .btn.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .check{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:15px}
 .check input{width:22px;min-height:22px;margin-top:2px}
 </style>
@@ -78,6 +81,11 @@ audio{width:100%;margin-top:12px}
 
   <section id="speak">
     <div class="card">
+      <div class="presets">
+        <span class="pill">One-tap presets</span>
+        <button class="btn ghost" id="presetAnchor" type="button">News anchor (Telugu)</button>
+      </div>
+      <p class="hint hide" id="presetNote"></p>
       <label for="text">Text</label>
       <textarea id="text" placeholder="నమస్కారం! ఈ రోజు మనం ఒక కొత్త విషయం నేర్చుకుందాం."></textarea>
       <div class="count" id="count">0 characters</div>
@@ -106,6 +114,18 @@ audio{width:100%;margin-top:12px}
           <label for="styleCustom">Custom style (optional)</label>
           <input id="styleCustom" placeholder="e.g. emotional village storyteller">
         </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="paraGap">Pause between paragraphs</label>
+          <select id="paraGap">
+            <option value="">Auto</option>
+            <option value="0.6">Short (0.6 s)</option>
+            <option value="1">Medium (1 s)</option>
+            <option value="1.5">Long (1.5 s)</option>
+          </select>
+        </div>
+        <div><p class="hint" style="margin-top:38px">With a set pause, each paragraph is generated on its own, so longer scripts use more of the free limit.</p></div>
       </div>
       <label class="check" style="margin-top:14px"><input type="checkbox" id="convo"> Conversation mode — give each line its own voice</label>
       <div id="convoHelp" class="hide">
@@ -270,6 +290,7 @@ const STYLES = {
   "Serious and emotional": "serious, emotional and heartfelt",
   "Telugu movie trailer": "deep, powerful Telugu movie trailer voice-over with dramatic pauses and a heroic build-up",
   "Telugu TV news anchor": "fast, authoritative Telugu television news anchor with crisp pronunciation",
+  "Telugu news bulletin (steady)": "confident Telugu television news anchor presenting a jobs news bulletin: clear, warm and steady, a little slower than everyday speech, crisp native pronunciation, gentle stress on names, numbers and dates, short natural pauses of under half a second at commas and at '...', even energy from start to end, no long dramatic pauses, never rushed and never theatrical",
   "Telugu village storyteller": "rustic Telangana village elder telling a folk story, warm, slow and full of feeling",
   "Telugu devotional": "calm, devotional Telugu temple narration, reverent and melodious",
   "Telugu radio jockey": "bubbly, playful Telugu FM radio jockey mixing Telugu and English naturally",
@@ -296,6 +317,7 @@ const DESIGNS = {
   "Friendly YouTuber (male)": ["A young, friendly Telugu male creator in his late twenties, energetic and relatable, speaking naturally like talking to a friend.", "male"],
   "Warm narrator (female)": ["A warm, clear Telugu female narrator in her thirties with a calm, trustworthy and pleasant tone.", "female"],
   "News anchor (female)": ["A confident Telugu female television news anchor, crisp, authoritative and fast-paced.", "female"],
+  "News anchor, steady (female)": ["A Telugu female television news anchor in her early thirties with a clear, bright mid-range voice, confident and warm, reading bulletins at a steady, slightly unhurried pace with crisp pronunciation and even energy.", "female"],
   "Village elder (male)": ["An elderly Telangana village man in his seventies with a slightly husky, gentle voice, telling stories with warmth and humour.", "male"],
   "Grandmother storyteller (female)": ["A loving Telugu grandmother in her late sixties with a soft, slightly shaky, affectionate voice telling bedtime stories.", "female"],
   "Devotional singer-speaker (male)": ["A calm, resonant Telugu male voice with a devotional, temple-priest quality, slow and reverent.", "male"],
@@ -350,8 +372,32 @@ const updCount = () => { $("count").textContent = `${$("text").value.length} cha
 $("text").oninput = updCount; updCount();
 $("convo").checked = store.get("convo", false);
 $("pace").value = store.get("pace", "");
+$("paraGap").value = store.get("paraGap", "");
+$("paraGap").onchange = () => store.set("paraGap", $("paraGap").value);
+const PRESETS = {
+  anchor: { style: "Telugu news bulletin (steady)", pace: "slightly slow", paraGap: "1", fallbackVoice: "Kore" }
+};
+function presetUI() {
+  const on = $("style").value === PRESETS.anchor.style && $("pace").value === PRESETS.anchor.pace && $("paraGap").value === PRESETS.anchor.paraGap;
+  $("presetAnchor").classList.toggle("on", on);
+}
+$("presetAnchor").onclick = () => {
+  const p = PRESETS.anchor, mine = store.get("mine", []);
+  const anchorVoice = mine.find(v => /anchor|news/i.test(v.name));
+  const current = mine.find(v => v.id === $("voice").value);
+  const pick = anchorVoice || current;
+  $("voice").value = pick ? pick.id : p.fallbackVoice;
+  $("style").value = p.style; $("pace").value = p.pace; $("paraGap").value = p.paraGap; $("styleCustom").value = "";
+  $("convo").checked = false; convoUI();
+  store.set("lastVoice", $("voice").value); store.set("lastStyle", p.style); store.set("pace", p.pace); store.set("paraGap", p.paraGap);
+  const vName = pick ? pick.name : "Kore (Female – firm)";
+  $("presetNote").textContent = `News anchor style set: steady bulletin delivery, slightly slow pace, 1-second pause between paragraphs, short pauses at "...". Voice: ${vName}. You can change any of these below.`;
+  $("presetNote").classList.remove("hide");
+  presetUI();
+};
+["style", "pace", "paraGap", "voice"].forEach(id => $(id).addEventListener("change", presetUI));
 const convoUI = () => { $("convoHelp").classList.toggle("hide", !$("convo").checked); store.set("convo", $("convo").checked); };
-$("convo").onchange = convoUI; convoUI();
+$("convo").onchange = convoUI; convoUI(); presetUI();
 $("musicVol").oninput = () => $("musicVolTxt").textContent = $("musicVol").value;
 let musicBuf = null;
 $("music").onchange = async () => {
@@ -444,7 +490,14 @@ function resolveVoice(name) {
   throw new Error(`Unknown voice name "${name}". Use one of: ${$("voiceNames").textContent}`);
 }
 function buildJobs(text, baseVoice) {
-  if (!$("convo").checked) return chunks(text).map(t => ({ text: t, voice: baseVoice, gap: 0.3 }));
+  if (!$("convo").checked) {
+    const pg = parseFloat($("paraGap").value);
+    if (!pg) return chunks(text).map(t => ({ text: t, voice: baseVoice, gap: 0.3 }));
+    const jobs = [];
+    text.replace(/\r/g, "").split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).forEach(para =>
+      chunks(para).forEach((t, i, arr) => jobs.push({ text: t, voice: baseVoice, gap: i === arr.length - 1 ? pg : 0.3 })));
+    return jobs;
+  }
   const jobs = [];
   text.split(/\n+/).map(l => l.trim()).filter(Boolean).forEach(line => {
     const m = line.match(/^\[([^\]]+)\]\s*:?\s*(.+)$/);
@@ -453,7 +506,16 @@ function buildJobs(text, baseVoice) {
   });
   return jobs;
 }
-async function synth(text, voice, style) {
+async function synth(text, voice, style, onWait) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await synthOnce(text, voice, style); }
+    catch (e) {
+      if (attempt >= 2 || !/^Free limit reached/.test(e.message)) throw e;
+      for (let s = 30; s > 0; s--) { onWait && onWait(s); await new Promise(r => setTimeout(r, 1000)); }
+    }
+  }
+}
+async function synthOnce(text, voice, style) {
   const j = await call("/interactions", {
     model: store.get("model", "gemini-3.8-flash-tts"),
     input: [{ type: "user_input", content: [{ type: "text", text, annotations: [{ type: "speech_metadata", style }] }] }],
@@ -505,13 +567,14 @@ $("go").onclick = async () => {
   const text = $("text").value.trim();
   if (!text) return msg("status", "Type some text first.", "err");
   const btn = $("go"); btn.disabled = true; $("wave").classList.add("on"); $("result").classList.add("hide");
-  store.set("lastVoice", $("voice").value); store.set("lastStyle", $("style").value); store.set("pace", $("pace").value);
+  store.set("lastVoice", $("voice").value); store.set("lastStyle", $("style").value); store.set("pace", $("pace").value); store.set("paraGap", $("paraGap").value);
   const style = [$("styleCustom").value.trim() || STYLES[$("style").value], $("pace").value && `pace: ${$("pace").value}`].filter(Boolean).join(", ");
   try {
     const jobs = buildJobs(text, $("voice").value), pieces = []; let rate = 24000;
     for (let i = 0; i < jobs.length; i++) {
       msg("status", jobs.length > 1 ? `Generating part ${i + 1} of ${jobs.length}…` : "Generating…");
-      const r = await synth(jobs[i].text, jobs[i].voice, style); rate = r.rate; pieces.push(r.pcm);
+      const r = await synth(jobs[i].text, jobs[i].voice, style, s => msg("status", `Free limit reached for a moment. Trying part ${i + 1} again in ${s} seconds…`));
+      rate = r.rate; pieces.push(r.pcm);
       if (i < jobs.length - 1) pieces.push(new Int16Array(Math.round(rate * jobs[i].gap)));
     }
     let total = new Int16Array(pieces.reduce((n, p) => n + p.length, 0)); let o = 0;
