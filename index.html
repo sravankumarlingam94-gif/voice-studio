@@ -61,6 +61,10 @@ audio{width:100%;margin-top:12px}
 .presets{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
 .presets .btn{min-height:44px;padding:8px 14px;font-size:15px}
 .presets .btn.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.gapnote{margin-top:38px}
+@media(max-width:600px){.gapnote{margin-top:0}}
+.tips{margin-top:4px}
+.tips summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;padding:5px 0}
 .check{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:15px}
 .check input{width:22px;min-height:22px;margin-top:2px}
 </style>
@@ -83,12 +87,19 @@ audio{width:100%;margin-top:12px}
     <div class="card">
       <div class="presets">
         <span class="pill">One-tap presets</span>
-        <button class="btn ghost" id="presetAnchor" type="button">News anchor (Telugu)</button>
+        <button class="btn ghost" data-preset="anchor" type="button">News anchor (Telugu)</button>
+        <button class="btn ghost" data-preset="film" type="button">Film narrator (English)</button>
       </div>
       <p class="hint hide" id="presetNote"></p>
       <label for="text">Text</label>
       <textarea id="text" placeholder="నమస్కారం! ఈ రోజు మనం ఒక కొత్త విషయం నేర్చుకుందాం."></textarea>
       <div class="count" id="count">0 characters</div>
+      <details class="tips">
+        <summary>Direct the performance, paragraph by paragraph</summary>
+        <p class="hint">Start a paragraph with a direction in curly brackets. It sets how that paragraph is spoken and is not read aloud. Leave an empty line between paragraphs.</p>
+        <div class="quote">{loud and thrilling}<br>Behind every light... &lt;short pause&gt; there is a JOURNEY.<br><br>{powerful and proud}<br>Powering ANDHRA PRADESH.</div>
+        <p class="hint">Inside the text you can add &lt;short pause&gt;, &lt;long pause&gt; or &lt;breath&gt;. Capital letters add stress to a word.</p>
+      </details>
       <div class="row">
         <div>
           <label for="voice">Voice</label>
@@ -125,8 +136,9 @@ audio{width:100%;margin-top:12px}
             <option value="1.5">Long (1.5 s)</option>
           </select>
         </div>
-        <div><p class="hint" style="margin-top:38px">With a set pause, each paragraph is generated on its own, so longer scripts use more of the free limit.</p></div>
+        <div><p class="hint gapnote">With a set pause, each paragraph is generated on its own, so longer scripts use more of the free limit.</p></div>
       </div>
+      <label class="check" style="margin-top:14px"><input type="checkbox" id="loud"> Loud and clear sound, for films and reels</label>
       <label class="check" style="margin-top:14px"><input type="checkbox" id="convo"> Conversation mode — give each line its own voice</label>
       <div id="convoHelp" class="hide">
         <p class="hint">Start a line with a voice name in brackets. Lines without a name use the voice selected above. Available: <span id="voiceNames"></span></p>
@@ -237,6 +249,9 @@ audio{width:100%;margin-top:12px}
       </div>
       <button class="btn ghost wide" id="addId">Add to My Voices</button>
       <h2 style="margin-top:18px">My Voices</h2>
+      <p class="hint">Made a voice on another phone or computer with the same API key? Bring it here with one tap.</p>
+      <button class="btn ghost wide" id="syncVoices" type="button">Get my saved voices</button>
+      <div class="status" id="syncStatus"></div>
       <ul class="list" id="myVoices"></ul>
     </div>
   </section>
@@ -288,6 +303,7 @@ const STYLES = {
   "Calm and soft": "calm, soft and soothing",
   "Energetic": "energetic, excited and lively",
   "Serious and emotional": "serious, emotional and heartfelt",
+  "Film narration, loud (English)": "loud and powerful, full voice, high energy, thrilling and proud",
   "Telugu movie trailer": "deep, powerful Telugu movie trailer voice-over with dramatic pauses and a heroic build-up",
   "Telugu TV news anchor": "fast, authoritative Telugu television news anchor with crisp pronunciation",
   "Telugu news bulletin (steady)": "confident Telugu television news anchor presenting a jobs news bulletin: clear, warm and steady, a little slower than everyday speech, crisp native pronunciation, gentle stress on names, numbers and dates, short natural pauses of under half a second at commas and at '...', even energy from start to end, no long dramatic pauses, never rushed and never theatrical",
@@ -313,6 +329,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   ["speak", "design", "clone", "setup"].forEach(t => $(t).classList.toggle("hide", t !== b.dataset.tab));
 });
 const DESIGNS = {
+  "Power narrator (male, South Indian English)": ["A 25-year-old South Indian man with a bold, full-bodied, resonant baritone that rings out loud and clear, and a crisp, professional South Indian English accent. He narrates big-screen corporate films with commanding energy, confidence and pride.", "male", "en-IN"],
   "Movie trailer hero (male)": ["A deep, powerful Telugu male voice in his forties with a commanding, cinematic presence, perfect for dramatic movie trailers.", "male"],
   "Friendly YouTuber (male)": ["A young, friendly Telugu male creator in his late twenties, energetic and relatable, speaking naturally like talking to a friend.", "male"],
   "Warm narrator (female)": ["A warm, clear Telugu female narrator in her thirties with a calm, trustworthy and pleasant tone.", "female"],
@@ -326,7 +343,7 @@ const DESIGNS = {
   "Teacher (female)": ["A patient, kind Telugu school teacher in her forties who explains slowly and clearly.", "female"]
 };
 Object.keys(DESIGNS).forEach(d => $("designPreset").append(new Option(d, d)));
-$("designPreset").onchange = () => { const [t, g] = DESIGNS[$("designPreset").value]; $("designText").value = t; $("designGender").value = g; };
+$("designPreset").onchange = () => { const [t, g, l] = DESIGNS[$("designPreset").value]; $("designText").value = t; $("designGender").value = g; $("designLang").value = l || "te-IN"; };
 $("designPreset").onchange();
 
 // ---------- settings ----------
@@ -374,27 +391,34 @@ $("convo").checked = store.get("convo", false);
 $("pace").value = store.get("pace", "");
 $("paraGap").value = store.get("paraGap", "");
 $("paraGap").onchange = () => store.set("paraGap", $("paraGap").value);
+$("loud").checked = store.get("loud", false);
+$("loud").onchange = () => store.set("loud", $("loud").checked);
 const PRESETS = {
-  anchor: { style: "Telugu news bulletin (steady)", pace: "slightly slow", paraGap: "1", fallbackVoice: "Kore" }
+  anchor: { style: "Telugu news bulletin (steady)", pace: "slightly slow", paraGap: "1", match: /anchor|news/i, keepMine: true, fallbackVoice: "Kore",
+    note: 'News anchor style set: steady bulletin delivery, slightly slow pace, 1-second pause between paragraphs, short pauses at "...".' },
+  film: { style: "Film narration, loud (English)", pace: "", paraGap: "1", loud: true, match: /power narrator/i, fallbackVoice: "Fenrir",
+    note: "Film narrator style set: loud, full voice and high energy, 1-second pause between paragraphs, loud and clear sound on.",
+    missing: 'For the young South Indian voice, open Design Voice, choose "Power narrator" and press Create voice.' }
 };
 function presetUI() {
-  const on = $("style").value === PRESETS.anchor.style && $("pace").value === PRESETS.anchor.pace && $("paraGap").value === PRESETS.anchor.paraGap;
-  $("presetAnchor").classList.toggle("on", on);
+  document.querySelectorAll("[data-preset]").forEach(b => {
+    const p = PRESETS[b.dataset.preset];
+    b.classList.toggle("on", $("style").value === p.style && $("pace").value === p.pace && $("paraGap").value === p.paraGap);
+  });
 }
-$("presetAnchor").onclick = () => {
-  const p = PRESETS.anchor, mine = store.get("mine", []);
-  const anchorVoice = mine.find(v => /anchor|news/i.test(v.name));
+document.querySelectorAll("[data-preset]").forEach(b => b.onclick = () => {
+  const p = PRESETS[b.dataset.preset], mine = store.get("mine", []);
   const current = mine.find(v => v.id === $("voice").value);
-  const pick = anchorVoice || current;
+  const pick = (current && p.match.test(current.name) && current) || mine.find(v => p.match.test(v.name)) || (p.keepMine && current);
   $("voice").value = pick ? pick.id : p.fallbackVoice;
   $("style").value = p.style; $("pace").value = p.pace; $("paraGap").value = p.paraGap; $("styleCustom").value = "";
   $("convo").checked = false; convoUI();
+  if (p.loud) { $("loud").checked = true; store.set("loud", true); }
   store.set("lastVoice", $("voice").value); store.set("lastStyle", p.style); store.set("pace", p.pace); store.set("paraGap", p.paraGap);
-  const vName = pick ? pick.name : "Kore (Female – firm)";
-  $("presetNote").textContent = `News anchor style set: steady bulletin delivery, slightly slow pace, 1-second pause between paragraphs, short pauses at "...". Voice: ${vName}. You can change any of these below.`;
+  $("presetNote").textContent = [p.note, `Voice: ${$("voice").selectedOptions[0].textContent}.`, pick ? "" : p.missing || "", "You can change any of these below."].filter(Boolean).join(" ");
   $("presetNote").classList.remove("hide");
   presetUI();
-};
+});
 ["style", "pace", "paraGap", "voice"].forEach(id => $(id).addEventListener("change", presetUI));
 const convoUI = () => { $("convoHelp").classList.toggle("hide", !$("convo").checked); store.set("convo", $("convo").checked); };
 $("convo").onchange = convoUI; convoUI(); presetUI();
@@ -489,20 +513,22 @@ function resolveVoice(name) {
   if (st) return st[0];
   throw new Error(`Unknown voice name "${name}". Use one of: ${$("voiceNames").textContent}`);
 }
+const DIRECTION = /^\{([^{}]{2,200})\}\s*/;
+function takeDirection(t) { const m = t.match(DIRECTION); return m ? [m[1].trim(), t.slice(m[0].length).trim()] : ["", t]; }
 function buildJobs(text, baseVoice) {
+  const jobs = [];
   if (!$("convo").checked) {
-    const pg = parseFloat($("paraGap").value);
+    const paras = text.replace(/\r/g, "").split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).map(takeDirection).filter(p => p[1]);
+    const pg = parseFloat($("paraGap").value) || (paras.some(p => p[0]) ? 0.8 : 0);
     if (!pg) return chunks(text).map(t => ({ text: t, voice: baseVoice, gap: 0.3 }));
-    const jobs = [];
-    text.replace(/\r/g, "").split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).forEach(para =>
-      chunks(para).forEach((t, i, arr) => jobs.push({ text: t, voice: baseVoice, gap: i === arr.length - 1 ? pg : 0.3 })));
+    paras.forEach(([direction, body]) =>
+      chunks(body).forEach((t, i, arr) => jobs.push({ text: t, voice: baseVoice, direction, gap: i === arr.length - 1 ? pg : 0.3 })));
     return jobs;
   }
-  const jobs = [];
   text.split(/\n+/).map(l => l.trim()).filter(Boolean).forEach(line => {
     const m = line.match(/^\[([^\]]+)\]\s*:?\s*(.+)$/);
-    const voice = m ? resolveVoice(m[1]) : baseVoice, body = m ? m[2] : line;
-    chunks(body).forEach((t, i, arr) => jobs.push({ text: t, voice, gap: i === arr.length - 1 ? 0.55 : 0.25 }));
+    const voice = m ? resolveVoice(m[1]) : baseVoice, [direction, body] = takeDirection(m ? m[2] : line);
+    chunks(body).forEach((t, i, arr) => jobs.push({ text: t, voice, direction, gap: i === arr.length - 1 ? 0.55 : 0.25 }));
   });
   return jobs;
 }
@@ -524,6 +550,63 @@ async function synthOnce(text, voice, style) {
   });
   const a = findAudio(j); if (!a) throw new Error("No audio came back. Try again or choose another voice.");
   return pcmFrom(b64ToBytes(a));
+}
+// ---------- loud and clear: even out the voice, add presence, bring it to film loudness ----------
+async function render(x, rate, build) {
+  const off = new OfflineAudioContext(1, x.length, rate), b = off.createBuffer(1, x.length, rate);
+  b.getChannelData(0).set(x);
+  const src = off.createBufferSource(); src.buffer = b;
+  const add = (from, type, f, q, g) => { const n = off.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.gain.value = g || 0; from.connect(n); return n; };
+  build(off, src, add).connect(off.destination); src.start();
+  return (await off.startRendering()).getChannelData(0);
+}
+async function loudness(x, rate) {
+  const k = await render(x, rate, (off, src, add) => add(add(src, "highshelf", 1500, 0.7, 4), "highpass", 38, 0.5));
+  const win = Math.round(rate * 0.4), hop = Math.round(rate * 0.1), e = [];
+  for (let i = 0; i + win <= k.length; i += hop) { let s = 0; for (let j = i; j < i + win; j++) s += k[j] * k[j]; e.push(s / win); }
+  const db = v => -0.691 + 10 * Math.log10(v + 1e-12), mean = a => a.reduce((n, v) => n + v, 0) / (a.length || 1);
+  const a = e.filter(v => db(v) > -70), b = a.filter(v => db(v) > db(mean(a)) - 10);
+  return db(mean(b.length ? b : e));
+}
+function limit(x, rate, ceil = 0.89) {
+  // the gain each sample needs, held over a short window either side, released slowly, then smoothed
+  const n = x.length, look = Math.round(rate * 0.004), need = new Float32Array(n), held = new Float32Array(n), out = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const a = Math.abs(x[i]); need[i] = a > ceil ? ceil / a : 1; }
+  const q = new Int32Array(n), release = Math.exp(-1 / (rate * 0.09)); let head = 0, tail = 0, gain = 1;
+  for (let i = 0; i < n + look; i++) {
+    if (i < n) { while (tail > head && need[q[tail - 1]] >= need[i]) tail--; q[tail++] = i; }
+    const c = i - look; if (c < 0) continue;
+    while (q[head] < c - look) head++;
+    gain = Math.min(need[q[head]], 1 - (1 - gain) * release); held[c] = gain;
+  }
+  let sum = 0, count = 0;
+  for (let i = 0; i < Math.min(look, n); i++) { sum += held[i]; count++; }
+  for (let i = 0; i < n; i++) {
+    if (i + look < n) { sum += held[i + look]; count++; }
+    if (i - look - 1 >= 0) { sum -= held[i - look - 1]; count--; }
+    out[i] = Math.max(-ceil, Math.min(ceil, x[i] * sum / count));
+  }
+  return out;
+}
+async function makeLoud(pcm, rate, target = -13) {
+  let x = new Float32Array(pcm.length);
+  for (let i = 0; i < pcm.length; i++) x[i] = pcm[i] / 32768;
+  const before = await loudness(x, rate), up = Math.pow(10, (-20 - before) / 20);
+  for (let i = 0; i < x.length; i++) x[i] *= up;
+  x = await render(x, rate, (off, src, add) => {
+    const eq = add(add(add(src, "highpass", 75, 0.7), "peaking", 3200, 0.8, 3.5), "highshelf", 7500, 0.7, 2);
+    const c = off.createDynamicsCompressor();
+    c.threshold.value = -26; c.knee.value = 10; c.ratio.value = 4; c.attack.value = 0.004; c.release.value = 0.14;
+    eq.connect(c); return c;
+  });
+  for (let pass = 0; pass < 2; pass++) {
+    const k = Math.pow(10, (target - await loudness(x, rate)) / 20);
+    for (let i = 0; i < x.length; i++) x[i] *= k;
+    x = limit(x, rate);
+  }
+  const out = new Int16Array(x.length);
+  for (let i = 0; i < x.length; i++) out[i] = Math.round(x[i] * 32767);
+  return out;
 }
 async function mixMusic(voice, rate) {
   const lead = Math.max(0, +$("musicLead").value || 0), tail = 1.5, vol = (+$("musicVol").value || 0) / 100;
@@ -550,7 +633,8 @@ async function mixMusic(voice, rate) {
 const history = [];
 function addHistory(label, pcm, rate) {
   const wav = URL.createObjectURL(wavBlob(pcm, rate)), mb = mp3Blob(pcm, rate), mp3 = mb ? URL.createObjectURL(mb) : null;
-  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+  const d = new Date(), two = n => String(n).padStart(2, "0");
+  const stamp = `${label.normalize("NFKD").replace(/[^\w]+/g, "-").replace(/^-+|-+$/g, "") || "voice"}_${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}_${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`;
   history.unshift({ label, wav, mp3, stamp, secs: pcm.length / rate });
   if (history.length > 12) { const old = history.pop(); URL.revokeObjectURL(old.wav); old.mp3 && URL.revokeObjectURL(old.mp3); }
   const ul = $("history"); ul.innerHTML = "";
@@ -559,7 +643,7 @@ function addHistory(label, pcm, rate) {
     const s = document.createElement("span"); s.textContent = `${h.label} · ${h.secs.toFixed(0)}s`;
     const au = document.createElement("audio"); au.controls = true; au.src = h.wav; au.style.margin = "4px 0";
     const a = document.createElement("a"); a.className = "btn ghost"; a.style.minHeight = "36px"; a.style.padding = "6px 12px";
-    a.textContent = "MP3"; a.href = h.mp3 || h.wav; a.download = `voice_${h.stamp}.${h.mp3 ? "mp3" : "wav"}`;
+    a.textContent = "MP3"; a.href = h.mp3 || h.wav; a.download = `${h.stamp}.${h.mp3 ? "mp3" : "wav"}`;
     li.append(s, a, au); ul.append(li);
   });
 }
@@ -568,22 +652,24 @@ $("go").onclick = async () => {
   if (!text) return msg("status", "Type some text first.", "err");
   const btn = $("go"); btn.disabled = true; $("wave").classList.add("on"); $("result").classList.add("hide");
   store.set("lastVoice", $("voice").value); store.set("lastStyle", $("style").value); store.set("pace", $("pace").value); store.set("paraGap", $("paraGap").value);
-  const style = [$("styleCustom").value.trim() || STYLES[$("style").value], $("pace").value && `pace: ${$("pace").value}`].filter(Boolean).join(", ");
+  const styleFor = direction => [direction || $("styleCustom").value.trim() || STYLES[$("style").value], $("pace").value && `pace: ${$("pace").value}`].filter(Boolean).join(", ");
   try {
     const jobs = buildJobs(text, $("voice").value), pieces = []; let rate = 24000;
+    if (!jobs.length) throw new Error("Type some text after the direction.");
     for (let i = 0; i < jobs.length; i++) {
       msg("status", jobs.length > 1 ? `Generating part ${i + 1} of ${jobs.length}…` : "Generating…");
-      const r = await synth(jobs[i].text, jobs[i].voice, style, s => msg("status", `Free limit reached for a moment. Trying part ${i + 1} again in ${s} seconds…`));
+      const r = await synth(jobs[i].text, jobs[i].voice, styleFor(jobs[i].direction), s => msg("status", `Free limit reached for a moment. Trying part ${i + 1} again in ${s} seconds…`));
       rate = r.rate; pieces.push(r.pcm);
       if (i < jobs.length - 1) pieces.push(new Int16Array(Math.round(rate * jobs[i].gap)));
     }
     let total = new Int16Array(pieces.reduce((n, p) => n + p.length, 0)); let o = 0;
     pieces.forEach(p => { total.set(p, o); o += p.length; });
+    if ($("loud").checked) { msg("status", "Making the voice loud and clear…"); total = await makeLoud(total, rate); }
     if (musicBuf) { msg("status", "Adding background music…"); total = await mixMusic(total, rate); }
-    addHistory($("voice").selectedOptions[0]?.textContent.split(" (")[0] || "Voice", total, rate);
+    addHistory(($("voice").selectedOptions[0]?.textContent || "Voice").replace(/ \((Male|Female|Mature).*$/, ""), total, rate);
     const h = history[0];
-    $("player").src = h.wav; $("dlWav").href = h.wav; $("dlWav").download = `voice_${h.stamp}.wav`;
-    $("dlMp3").classList.toggle("hide", !h.mp3); if (h.mp3) { $("dlMp3").href = h.mp3; $("dlMp3").download = `voice_${h.stamp}.mp3`; }
+    $("player").src = h.wav; $("dlWav").href = h.wav; $("dlWav").download = `${h.stamp}.wav`;
+    $("dlMp3").classList.toggle("hide", !h.mp3); if (h.mp3) { $("dlMp3").href = h.mp3; $("dlMp3").download = `${h.stamp}.mp3`; }
     $("result").classList.remove("hide");
     msg("status", `Done — ${h.secs.toFixed(1)} seconds of audio.`, "ok");
   } catch (e) { msg("status", e.message, "err"); }
@@ -698,6 +784,21 @@ $("addId").onclick = () => {
   if (!/^voice(key)?_/.test(id)) return alertMsg();
   const m = store.get("mine", []); m.unshift({ name, id }); store.set("mine", m); fillVoices();
   $("pasteId").value = $("pasteName").value = "";
+};
+$("syncVoices").onclick = async () => {
+  const btn = $("syncVoices"); btn.disabled = true; msg("syncStatus", "Looking for your saved voices…");
+  try {
+    const found = []; let next = "";
+    for (let i = 0; i < 5; i++) {
+      const j = await call("/voices?type=prompted&type=replicated" + (next ? "&page_token=" + encodeURIComponent(next) : ""), null, "GET");
+      (j.voices || []).forEach(v => { const id = v.id || (v.name || "").split("/").pop(); if (/^voice_/.test(id)) found.push({ id, name: v.display_name || v.displayName || id }); });
+      next = j.next_page_token || j.nextPageToken || ""; if (!next) break;
+    }
+    const m = store.get("mine", []), have = new Set(m.map(v => v.id)), add = found.filter(v => !have.has(v.id));
+    store.set("mine", [...m, ...add]); fillVoices();
+    msg("syncStatus", !found.length ? "No saved voices were found for this API key." : add.length ? `Added: ${add.map(v => v.name).join(", ")}.` : "All your saved voices are already here.", found.length ? "ok" : "");
+  } catch (e) { msg("syncStatus", e.message, "err"); }
+  finally { btn.disabled = false; }
 };
 function alertMsg() { msg("cloneStatus", "A voice ID starts with voice_", "err"); }
 // ---------- install ----------
